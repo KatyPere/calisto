@@ -132,7 +132,7 @@ function openMathPuzzle() {
     mathAnswerInput.focus();
 }
 
-// --- УСИЛЕННАЯ КОРРЕКЦИЯ КУРСА (плавная, но заметная) ---
+// --- УСИЛЕННАЯ КОРРЕКЦИЯ КУРСА ---
 mathSubmitBtn.addEventListener('click', () => {
     const userAnswer = parseInt(mathAnswerInput.value);
     if (userAnswer === mathCorrectAnswer) {
@@ -152,7 +152,7 @@ mathSubmitBtn.addEventListener('click', () => {
             const currentDirX = ship.vx / speed;
             const currentDirY = ship.vy / speed;
             
-            // УВЕЛИЧЕНА СИЛА КОРРЕКЦИИ (было 0.15, стало 0.35)
+            // УВЕЛИЧЕНА СИЛА КОРРЕКЦИИ (0.35)
             const turnStrength = 0.35; 
             const newDirX = currentDirX + (targetDirX - currentDirX) * turnStrength;
             const newDirY = currentDirY + (targetDirY - currentDirY) * turnStrength;
@@ -353,9 +353,9 @@ function update() {
                 gameOver('Потерян в космосе!', 'Вы вышли за пределы сектора.');
             }
 
+            // Проверка отклонения (для показа кнопки)
             const distToCallisto = distC;
-            const dxToC = callisto.x - ship.x; const dyToC = callisto.y - ship.y;
-            const dot = ship.vx * dxToC + ship.vy * dyToC;
+            const dot = ship.vx * (callisto.x - ship.x) + ship.vy * (callisto.y - ship.y);
 
             if (distToCallisto > 600 && dot < 0) {
                 correctBtn.classList.remove('hidden');
@@ -394,7 +394,7 @@ function update() {
                     createExplosion(a.x, a.y, a.r);
                     takeDamage('Столкновение с астероидом!'); 
                     
-                    // --- УМЕНЬШЕНО ОТБРАСЫВАНИЕ (было 5, стало 1.5) ---
+                    // УМЕНЬШЕНО ОТБРАСЫВАНИЕ (1.5)
                     const dx = ship.x - a.x; const dy = ship.y - a.y; const dist = Math.sqrt(dx*dx+dy*dy);
                     if (dist > 0) {
                         ship.vx += (dx / dist) * 1.5;
@@ -423,7 +423,10 @@ function update() {
             e.x += e.vx; e.y += e.vy;
             e.shootTimer++;
             if (e.shootTimer > 80) { e.shootTimer = 0; enemyBullets.push({ x: e.x, y: e.y, vx: (dx/dist)*3, vy: (dy/dist)*3, r: 3 }); }
-            if (distTo(ship, e) < e.r + ship.r) takeDamage('Столкновение с дроном!');
+            if (distTo(ship, e) < e.r + ship.r) {
+                takeDamage('Столкновение с дроном!');
+                correctBtn.classList.remove('hidden');
+            }
         });
 
         if (boss && boss.active) {
@@ -486,6 +489,7 @@ function update() {
             if (ship.active && distTo(ship, b) < ship.r + b.r) {
                 b.life = 0; 
                 takeDamage('Попадание пули!');
+                correctBtn.classList.remove('hidden');
             }
         });
         enemyBullets = enemyBullets.filter(b => b.life !== 0 && Math.abs(b.x - jupiter.x) < 2000);
@@ -500,6 +504,9 @@ function update() {
 
 function takeDamage(reason) {
     if (invulnerableTimer > 0) return;
+
+    // --- ПОКАЗЫВАЕМ КНОПКУ СРАЗУ ПОСЛЕ УРОНА ---
+    correctBtn.classList.remove('hidden');
 
     if (shieldActive && shield > 0) {
         shield -= 1; 
@@ -583,11 +590,11 @@ function draw() {
     eGrad.addColorStop(1, '#0d47a1'); 
     ctx.fillStyle = eGrad; ctx.beginPath(); ctx.arc(earth.x, earth.y, earth.r, 0, Math.PI * 2); ctx.fill();
     
-    // --- ЯРКО-ГОЛУБАЯ КАЛЛИСТО (ЛЕДЯНАЯ) ---
+    // --- ЯРКО-ГОЛУБАЯ КАЛЛИСТО ---
     const cGrad = ctx.createRadialGradient(callisto.x - 10, callisto.y - 10, 2, callisto.x, callisto.y, callisto.r);
-    cGrad.addColorStop(0, '#80d8ff'); // Ярко-голубой
-    cGrad.addColorStop(0.6, '#00b0ff'); // Голубой
-    cGrad.addColorStop(1, '#0069c0'); // Темно-синий
+    cGrad.addColorStop(0, '#80d8ff'); 
+    cGrad.addColorStop(0.6, '#00b0ff'); 
+    cGrad.addColorStop(1, '#0069c0'); 
     ctx.fillStyle = cGrad; ctx.beginPath(); ctx.arc(callisto.x, callisto.y, callisto.r, 0, Math.PI * 2); ctx.fill();
     
     asteroids.forEach(a => { 
