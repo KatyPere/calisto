@@ -51,11 +51,10 @@ const earth = { x: 100, y: 300, r: 40 };
 const jupiter = { x: 1200, y: 300, r: 100 };
 const callisto = { x: 2200, y: 300, r: 35 };
 
-// --- ЯРКИЕ, КОНТРАСТНЫЕ ЦВЕТА СПУТНИКОВ ---
 let moons = [
-    { name: 'Ио', dist: 160, angle: 0, speed: 0.002, r: 12, color: '#ffea00' },     // Ярко-желтый
-    { name: 'Европа', dist: 220, angle: Math.PI, speed: 0.0015, r: 15, color: '#ffffff' }, // Ярко-белый
-    { name: 'Ганимед', dist: 280, angle: Math.PI / 2, speed: 0.001, r: 18, color: '#ff8c00' } // Ярко-оранжевый
+    { name: 'Ио', dist: 160, angle: 0, speed: 0.002, r: 12, color: '#ffea00' },
+    { name: 'Европа', dist: 220, angle: Math.PI, speed: 0.0015, r: 15, color: '#ffffff' },
+    { name: 'Ганимед', dist: 280, angle: Math.PI / 2, speed: 0.001, r: 18, color: '#ff8c00' }
 ];
 
 let ship = { x: 0, y: 0, vx: 0, vy: 0, r: 6, active: false, boostTimer: 0 };
@@ -102,7 +101,7 @@ if (shieldToggleBtn) {
     });
 }
 
-// --- ЛОГИКА КОРРЕКЦИИ КУРСА ---
+// --- КОРРЕКЦИЯ КУРСА ---
 correctBtn.addEventListener('click', () => {
     if (gameState !== 'flying' || !ship.active || isCorrecting) return;
     openMathPuzzle();
@@ -132,7 +131,6 @@ function openMathPuzzle() {
     mathAnswerInput.focus();
 }
 
-// --- УСИЛЕННАЯ КОРРЕКЦИЯ КУРСА ---
 mathSubmitBtn.addEventListener('click', () => {
     const userAnswer = parseInt(mathAnswerInput.value);
     if (userAnswer === mathCorrectAnswer) {
@@ -152,7 +150,6 @@ mathSubmitBtn.addEventListener('click', () => {
             const currentDirX = ship.vx / speed;
             const currentDirY = ship.vy / speed;
             
-            // УВЕЛИЧЕНА СИЛА КОРРЕКЦИИ (0.35)
             const turnStrength = 0.35; 
             const newDirX = currentDirX + (targetDirX - currentDirX) * turnStrength;
             const newDirY = currentDirY + (targetDirY - currentDirY) * turnStrength;
@@ -170,7 +167,7 @@ mathSubmitBtn.addEventListener('click', () => {
         createExplosion(ship.x, ship.y, 10, '#ff9800');
         score += 50; scoreEl.textContent = score;
 
-        correctBtn.classList.add('hidden');
+        correctBtn.style.display = 'none'; // Скрываем
     } else {
         mathProblemEl.style.color = '#f44336';
         mathProblemEl.textContent += ' ❌ ОШИБКА!';
@@ -184,7 +181,7 @@ mathCancelBtn.addEventListener('click', () => {
     isCorrecting = false;
 });
 
-// --- ЛОГИКА ПАЗЛА ---
+// --- ПАЗЛ ---
 puzzleBtns.forEach(btn => {
     btn.addEventListener('click', () => {
         if (gameState !== 'puzzle') return;
@@ -248,7 +245,7 @@ function startGame() {
     launchBtn.disabled = true;
     fuelEl.textContent = '100'; scoreEl.textContent = '0';
     
-    if (correctBtn) correctBtn.classList.add('hidden');
+    if (correctBtn) correctBtn.style.display = 'none'; // Скрываем при старте
 
     for (let i = 0; i < 80; i++) {
         asteroids.push({ 
@@ -353,15 +350,15 @@ function update() {
                 gameOver('Потерян в космосе!', 'Вы вышли за пределы сектора.');
             }
 
-            // Проверка отклонения (для показа кнопки)
+            // Показ кнопки по отклонению
             const distToCallisto = distC;
             const dot = ship.vx * (callisto.x - ship.x) + ship.vy * (callisto.y - ship.y);
 
             if (distToCallisto > 600 && dot < 0) {
-                correctBtn.classList.remove('hidden');
+                correctBtn.style.display = 'block';
             }
             if (distToCallisto < 400) {
-                correctBtn.classList.add('hidden');
+                correctBtn.style.display = 'none';
             }
 
             crystals.forEach(c => {
@@ -393,8 +390,8 @@ function update() {
                     a.active = false; 
                     createExplosion(a.x, a.y, a.r);
                     takeDamage('Столкновение с астероидом!'); 
+                    correctBtn.style.display = 'block'; // Показываем кнопку
                     
-                    // УМЕНЬШЕНО ОТБРАСЫВАНИЕ (1.5)
                     const dx = ship.x - a.x; const dy = ship.y - a.y; const dist = Math.sqrt(dx*dx+dy*dy);
                     if (dist > 0) {
                         ship.vx += (dx / dist) * 1.5;
@@ -425,7 +422,7 @@ function update() {
             if (e.shootTimer > 80) { e.shootTimer = 0; enemyBullets.push({ x: e.x, y: e.y, vx: (dx/dist)*3, vy: (dy/dist)*3, r: 3 }); }
             if (distTo(ship, e) < e.r + ship.r) {
                 takeDamage('Столкновение с дроном!');
-                correctBtn.classList.remove('hidden');
+                correctBtn.style.display = 'block';
             }
         });
 
@@ -489,7 +486,7 @@ function update() {
             if (ship.active && distTo(ship, b) < ship.r + b.r) {
                 b.life = 0; 
                 takeDamage('Попадание пули!');
-                correctBtn.classList.remove('hidden');
+                correctBtn.style.display = 'block';
             }
         });
         enemyBullets = enemyBullets.filter(b => b.life !== 0 && Math.abs(b.x - jupiter.x) < 2000);
@@ -505,8 +502,7 @@ function update() {
 function takeDamage(reason) {
     if (invulnerableTimer > 0) return;
 
-    // --- ПОКАЗЫВАЕМ КНОПКУ СРАЗУ ПОСЛЕ УРОНА ---
-    correctBtn.classList.remove('hidden');
+    correctBtn.style.display = 'block'; // Показываем кнопку при уроне
 
     if (shieldActive && shield > 0) {
         shield -= 1; 
@@ -561,7 +557,6 @@ function draw() {
         ctx.stroke(); ctx.setLineDash([]);
     }
     
-    // --- ЮПИТЕР ---
     const jGrad = ctx.createRadialGradient(jupiter.x - 30, jupiter.y - 30, 10, jupiter.x, jupiter.y, jupiter.r);
     jGrad.addColorStop(0, '#f5d6a8'); 
     jGrad.addColorStop(0.5, '#d4a373'); 
@@ -573,7 +568,6 @@ function draw() {
     ctx.beginPath(); ctx.arc(jupiter.x, jupiter.y, jupiter.r * 0.7, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath(); ctx.arc(jupiter.x, jupiter.y, jupiter.r * 0.4, 0, Math.PI * 2); ctx.stroke();
     
-    // --- ЯРКИЕ СПУТНИКИ ---
     moons.forEach(m => {
         const mx = jupiter.x + Math.cos(m.angle) * m.dist;
         const my = jupiter.y + Math.sin(m.angle) * m.dist;
@@ -583,14 +577,12 @@ function draw() {
         ctx.fillStyle = mGrad; ctx.beginPath(); ctx.arc(mx, my, m.r, 0, Math.PI * 2); ctx.fill();
     });
     
-    // --- ЗЕМЛЯ ---
     const eGrad = ctx.createRadialGradient(earth.x - 15, earth.y - 15, 5, earth.x, earth.y, earth.r);
     eGrad.addColorStop(0, '#64b5f6'); 
     eGrad.addColorStop(0.5, '#4caf50'); 
     eGrad.addColorStop(1, '#0d47a1'); 
     ctx.fillStyle = eGrad; ctx.beginPath(); ctx.arc(earth.x, earth.y, earth.r, 0, Math.PI * 2); ctx.fill();
     
-    // --- ЯРКО-ГОЛУБАЯ КАЛЛИСТО ---
     const cGrad = ctx.createRadialGradient(callisto.x - 10, callisto.y - 10, 2, callisto.x, callisto.y, callisto.r);
     cGrad.addColorStop(0, '#80d8ff'); 
     cGrad.addColorStop(0.6, '#00b0ff'); 
@@ -667,7 +659,7 @@ restartBtn.addEventListener('click', () => {
     speedEl.textContent = '0'; deltaVEl.textContent = '0'; timeEl.textContent = '0'; fuelEl.textContent = '100'; scoreEl.textContent = '0';
     if (shieldEl) shieldEl.textContent = '1';
     if (livesEl) livesEl.textContent = '3';
-    if (correctBtn) correctBtn.classList.add('hidden');
+    if (correctBtn) correctBtn.style.display = 'none'; // Скрываем при рестарте
     if (shieldToggleBtn) { shieldToggleBtn.textContent = 'Щит: ВКЛ'; shieldToggleBtn.style.background = '#00bcd4'; }
     cameraOffset.x = canvas.width / 2 - earth.x * CAMERA_ZOOM; cameraOffset.y = canvas.height / 2 - earth.y * CAMERA_ZOOM;
 });
