@@ -37,7 +37,7 @@ const mathSubmitBtn = document.getElementById('mathSubmitBtn');
 const mathCancelBtn = document.getElementById('mathCancelBtn');
 
 // Состояние
-let gameState = 'setup'; // 'setup', 'flying', 'gameover', 'puzzle', 'math'
+let gameState = 'setup';
 let time = 0, totalDeltaV = 0, fuel = 100, score = 0, shield = 1, lives = 3;
 let shieldActive = true;
 let stars = [], projectiles = [], asteroids = [], crystals = [], enemies = [], enemyBullets = [], particles = [], boosts = [];
@@ -51,10 +51,11 @@ const earth = { x: 100, y: 300, r: 40 };
 const jupiter = { x: 1200, y: 300, r: 100 };
 const callisto = { x: 2200, y: 300, r: 35 };
 
+// --- ЯРКИЕ ЦВЕТА СПУТНИКОВ ---
 let moons = [
-    { name: 'Ио', dist: 160, angle: 0, speed: 0.002, r: 12, color: '#f4d03f' },
-    { name: 'Европа', dist: 220, angle: Math.PI, speed: 0.0015, r: 15, color: '#d4e6f1' },
-    { name: 'Ганимед', dist: 280, angle: Math.PI / 2, speed: 0.001, r: 18, color: '#aab7b8' }
+    { name: 'Ио', dist: 160, angle: 0, speed: 0.002, r: 12, color: '#ffcc00' },    // Ярко-желтый
+    { name: 'Европа', dist: 220, angle: Math.PI, speed: 0.0015, r: 15, color: '#aaddff' }, // Светло-голубой
+    { name: 'Ганимед', dist: 280, angle: Math.PI / 2, speed: 0.001, r: 18, color: '#ccbbaa' } // Серо-коричневый
 ];
 
 let ship = { x: 0, y: 0, vx: 0, vy: 0, r: 6, active: false, boostTimer: 0 };
@@ -131,6 +132,7 @@ function openMathPuzzle() {
     mathAnswerInput.focus();
 }
 
+// --- ПЛАВНАЯ КОРРЕКЦИЯ (без разгона) ---
 mathSubmitBtn.addEventListener('click', () => {
     const userAnswer = parseInt(mathAnswerInput.value);
     if (userAnswer === mathCorrectAnswer) {
@@ -138,15 +140,33 @@ mathSubmitBtn.addEventListener('click', () => {
         gameState = 'flying';
         isCorrecting = false;
         
-        // --- ПЛАВНАЯ КОРРЕКЦИЯ (слабее, чем было) ---
+        // Вычисляем текущую скорость
+        const speed = Math.sqrt(ship.vx**2 + ship.vy**2);
         const dx = callisto.x - ship.x;
         const dy = callisto.y - ship.y;
         const dist = Math.sqrt(dx*dx + dy*dy);
         
-        const correctionStrength = 2; // Было 15
-        
-        ship.vx += (dx / dist) * correctionStrength;
-        ship.vy += (dy / dist) * correctionStrength;
+        if (dist > 0 && speed > 0) {
+            // Единичный вектор к цели
+            const targetDirX = dx / dist;
+            const targetDirY = dy / dist;
+            
+            // Единичный вектор текущей скорости
+            const currentDirX = ship.vx / speed;
+            const currentDirY = ship.vy / speed;
+            
+            // Плавно поворачиваем вектор скорости к цели (сохраняя скорость)
+            const turnStrength = 0.15; // 0.05 — очень плавно, 0.3 — быстрее
+            const newDirX = currentDirX + (targetDirX - currentDirX) * turnStrength;
+            const newDirY = currentDirY + (targetDirY - currentDirY) * turnStrength;
+            
+            // Нормализуем новый вектор (чтобы сохранить скорость)
+            const newDirLen = Math.sqrt(newDirX*newDirX + newDirY*newDirY);
+            if (newDirLen > 0) {
+                ship.vx = (newDirX / newDirLen) * speed;
+                ship.vy = (newDirY / newDirLen) * speed;
+            }
+        }
         
         fuel = Math.min(100, fuel + 10);
         fuelEl.textContent = Math.round(fuel);
@@ -232,7 +252,7 @@ function startGame() {
     launchBtn.disabled = true;
     fuelEl.textContent = '100'; scoreEl.textContent = '0';
     
-    if (correctBtn) correctBtn.classList.add('hidden'); // Скрываем при старте
+    if (correctBtn) correctBtn.classList.add('hidden');
 
     for (let i = 0; i < 80; i++) {
         asteroids.push({ 
@@ -337,7 +357,6 @@ function update() {
                 gameOver('Потерян в космосе!', 'Вы вышли за пределы сектора.');
             }
 
-            // Проверка отклонения для показа кнопки
             const distToCallisto = distC;
             const dxToC = callisto.x - ship.x; const dyToC = callisto.y - ship.y;
             const dot = ship.vx * dxToC + ship.vy * dyToC;
@@ -538,35 +557,40 @@ function draw() {
         ctx.stroke(); ctx.setLineDash([]);
     }
     
+    // --- ЯРКИЙ ЮПИТЕР ---
     const jGrad = ctx.createRadialGradient(jupiter.x - 30, jupiter.y - 30, 10, jupiter.x, jupiter.y, jupiter.r);
-    jGrad.addColorStop(0, '#e6c9a8'); 
-    jGrad.addColorStop(0.5, '#c99a6b'); 
-    jGrad.addColorStop(1, '#8b5a2b');
+    jGrad.addColorStop(0, '#f5d6a8'); 
+    jGrad.addColorStop(0.5, '#d4a373'); 
+    jGrad.addColorStop(1, '#a0522d');
     ctx.fillStyle = jGrad; 
     ctx.beginPath(); ctx.arc(jupiter.x, jupiter.y, jupiter.r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(139, 90, 43, 0.3)';
+    ctx.strokeStyle = 'rgba(160, 82, 45, 0.4)';
     ctx.lineWidth = 8;
     ctx.beginPath(); ctx.arc(jupiter.x, jupiter.y, jupiter.r * 0.7, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath(); ctx.arc(jupiter.x, jupiter.y, jupiter.r * 0.4, 0, Math.PI * 2); ctx.stroke();
     
+    // --- ЯРКИЕ СПУТНИКИ ---
     moons.forEach(m => {
         const mx = jupiter.x + Math.cos(m.angle) * m.dist;
         const my = jupiter.y + Math.sin(m.angle) * m.dist;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)'; ctx.beginPath(); ctx.arc(jupiter.x, jupiter.y, m.dist, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)'; ctx.beginPath(); ctx.arc(jupiter.x, jupiter.y, m.dist, 0, Math.PI * 2); ctx.stroke();
         const mGrad = ctx.createRadialGradient(mx - 5, my - 5, 2, mx, my, m.r);
-        mGrad.addColorStop(0, m.color); mGrad.addColorStop(1, '#333');
+        mGrad.addColorStop(0, m.color); mGrad.addColorStop(1, '#444');
         ctx.fillStyle = mGrad; ctx.beginPath(); ctx.arc(mx, my, m.r, 0, Math.PI * 2); ctx.fill();
     });
     
+    // --- ЯРКАЯ ЗЕМЛЯ ---
     const eGrad = ctx.createRadialGradient(earth.x - 15, earth.y - 15, 5, earth.x, earth.y, earth.r);
-    eGrad.addColorStop(0, '#4fc3f7');
-    eGrad.addColorStop(0.6, '#2e7d32');
-    eGrad.addColorStop(1, '#0a2a5e');
+    eGrad.addColorStop(0, '#64b5f6'); // Голубой
+    eGrad.addColorStop(0.5, '#4caf50'); // Зеленый
+    eGrad.addColorStop(1, '#0d47a1'); // Темно-синий
     ctx.fillStyle = eGrad; ctx.beginPath(); ctx.arc(earth.x, earth.y, earth.r, 0, Math.PI * 2); ctx.fill();
     
+    // --- ЯРКАЯ КАЛЛИСТО (ЛЕДЯНАЯ) ---
     const cGrad = ctx.createRadialGradient(callisto.x - 10, callisto.y - 10, 2, callisto.x, callisto.y, callisto.r);
-    cGrad.addColorStop(0, '#d4e6f1');
-    cGrad.addColorStop(1, '#5d6d7e');
+    cGrad.addColorStop(0, '#e0f7fa'); // Светло-голубой лед
+    cGrad.addColorStop(0.7, '#80deea'); // Голубой
+    cGrad.addColorStop(1, '#455a64'); // Темно-серый
     ctx.fillStyle = cGrad; ctx.beginPath(); ctx.arc(callisto.x, callisto.y, callisto.r, 0, Math.PI * 2); ctx.fill();
     
     asteroids.forEach(a => { 
