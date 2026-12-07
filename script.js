@@ -143,7 +143,7 @@ mathSubmitBtn.addEventListener('click', () => {
         const dy = callisto.y - ship.y;
         const dist = Math.sqrt(dx*dx + dy*dy);
         
-        const correctionStrength = 0.2; // Было 15
+        const correctionStrength = 2; // Было 15
         
         ship.vx += (dx / dist) * correctionStrength;
         ship.vy += (dy / dist) * correctionStrength;
