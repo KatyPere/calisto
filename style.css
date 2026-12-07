@@ -58,6 +58,7 @@ canvas {
 #shield { color: #00ffcc; font-weight: bold; }
 #score { color: #ffeb3b; font-weight: bold; }
 #time, #speed, #delta-v { color: #4CAF50; font-weight: bold; }
+#lives { color: #ff4d4d; font-weight: bold; }
 
 #controls {
     position: absolute;
@@ -178,6 +179,24 @@ button:disabled { background: #444; cursor: not-allowed; color: #888; }
 
 .puzzle-btn:hover { background: #00ffff; color: #000; }
 .puzzle-btn:active { transform: scale(0.9); }
+
+/* --- Мини-игра (Математика) --- */
+#math-overlay {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(0, 0, 0, 0.95);
+    padding: 30px;
+    border-radius: 15px;
+    text-align: center;
+    border: 2px solid #ff9800;
+    box-shadow: 0 0 30px rgba(255, 152, 0, 0.5);
+    z-index: 40;
+    min-width: 300px;
+}
+
+#math-overlay h2 { color: #ff9800; margin-bottom: 15px; }
+#math-overlay p { margin-bottom: 10px; }
 
 @media (min-width: 768px) {
     #controls { flex-direction: row; align-items: center; justify-content: space-between; padding: 15px 30px; }
