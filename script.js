@@ -20,7 +20,7 @@ const finalScoreEl = document.getElementById('final-score');
 const restartBtn = document.getElementById('restartBtn');
 const shieldEl = document.getElementById('shield');
 const shieldToggleBtn = document.getElementById('shieldToggleBtn');
-const livesEl = document.getElementById('lives'); // Элемент жизней
+const livesEl = document.getElementById('lives');
 
 // Пазл
 const puzzleOverlay = document.getElementById('puzzle-overlay');
@@ -35,21 +35,23 @@ let shieldActive = true;
 let stars = [], projectiles = [], asteroids = [], crystals = [], enemies = [], enemyBullets = [], particles = [], boosts = [];
 let boss = null; 
 
-// --- НЕУЯЗВИМОСТЬ (после попадания) ---
+// Неуязвимость
 let invulnerableTimer = 0; 
 
 const TIME_SCALE = 0.003; 
-const CAMERA_ZOOM = 1.5;  
+// --- УВЕЛИЧИВАЕМ ОБЗОР (было 1.5, стало 1.1) ---
+const CAMERA_ZOOM = 1.1;  
 
 // Карта
 const earth = { x: 100, y: 300, r: 40 };
 const jupiter = { x: 1200, y: 300, r: 100 };
 const callisto = { x: 2200, y: 300, r: 35 };
 
+// Цвета спутников (реалистичные)
 let moons = [
-    { name: 'Ио', dist: 160, angle: 0, speed: 0.002, r: 12, color: '#f0e68c' },
-    { name: 'Европа', dist: 220, angle: Math.PI, speed: 0.0015, r: 15, color: '#e0e0ff' },
-    { name: 'Ганимед', dist: 280, angle: Math.PI / 2, speed: 0.001, r: 18, color: '#b0b0b0' }
+    { name: 'Ио', dist: 160, angle: 0, speed: 0.002, r: 12, color: '#f4d03f' },    // Желто-оранжевый
+    { name: 'Европа', dist: 220, angle: Math.PI, speed: 0.0015, r: 15, color: '#d4e6f1' }, // Голубовато-белый
+    { name: 'Ганимед', dist: 280, angle: Math.PI / 2, speed: 0.001, r: 18, color: '#aab7b8' } // Серо-коричневый
 ];
 
 let ship = { x: 0, y: 0, vx: 0, vy: 0, r: 6, active: false, boostTimer: 0 };
@@ -148,8 +150,8 @@ function startGame() {
     
     ship.active = true;
     time = 0; totalDeltaV = 0; fuel = 100; score = 0; shield = 1;
-    lives = 3; // Сброс жизней
-    invulnerableTimer = 0; // Сброс неуязвимости
+    lives = 3; 
+    invulnerableTimer = 0; 
     shieldActive = true;
     if (shieldToggleBtn) { shieldToggleBtn.textContent = 'Щит: ВКЛ'; shieldToggleBtn.style.background = '#00bcd4'; }
     if (shieldEl) shieldEl.textContent = '1';
@@ -206,7 +208,7 @@ function update() {
         time += TIME_SCALE;
         moons.forEach(m => m.angle += m.speed);
         
-        if (invulnerableTimer > 0) invulnerableTimer--; // Тикает неуязвимость
+        if (invulnerableTimer > 0) invulnerableTimer--; 
 
         asteroids.forEach(a => { 
             if (a.active) { 
@@ -290,7 +292,23 @@ function update() {
                 }
             });
 
-            // Смерти от планет (мгновенная смерть, жизни не спасают)
+            // --- АСТЕРОИДЫ НАНОСЯТ УРОН ПРИ СТОЛКНОВЕНИИ ---
+            asteroids.forEach(a => {
+                if (a.active && distTo(ship, a) < a.r + ship.r) {
+                    a.active = false; // Астероид разбивается
+                    createExplosion(a.x, a.y, a.r);
+                    takeDamage('Столкновение с астероидом!'); // Наносим урон
+                    
+                    // Отбрасываем корабль
+                    const dx = ship.x - a.x; const dy = ship.y - a.y; const dist = Math.sqrt(dx*dx+dy*dy);
+                    if (dist > 0) {
+                        ship.vx += (dx / dist) * 5;
+                        ship.vy += (dy / dist) * 5;
+                    }
+                }
+            });
+
+            // Смерти от планет
             if (distTo(ship, earth) < earth.r + ship.r) gameOver('Столкновение с Землей!', 'Вы разбились.');
             if (distTo(ship, jupiter) < jupiter.r + ship.r) gameOver('Столкновение с Юпитером!', 'Вас затянуло.');
             
@@ -389,24 +407,21 @@ function update() {
     requestAnimationFrame(update);
 }
 
-// --- ФУНКЦИЯ ПОЛУЧЕНИЯ УРОНА ---
 function takeDamage(reason) {
-    if (invulnerableTimer > 0) return; // Если уже неуязвим, пропускаем урон
+    if (invulnerableTimer > 0) return;
 
     if (shieldActive && shield > 0) {
-        // Щит поглощает урон
         shield -= 1; 
         shieldActive = false;
         if (shieldEl) shieldEl.textContent = '0';
         if (shieldToggleBtn) { shieldToggleBtn.textContent = 'Щит: ВЫКЛ'; shieldToggleBtn.style.background = '#555'; }
         createExplosion(ship.x, ship.y, 10, '#00ccff');
-        invulnerableTimer = 60; // 1 секунда неуязвимости (60 кадров при 60fps)
+        invulnerableTimer = 60; 
     } else {
-        // Щита нет, отнимаем жизнь
         lives -= 1;
         if (livesEl) livesEl.textContent = lives;
         createExplosion(ship.x, ship.y, 15, '#ff0000');
-        invulnerableTimer = 60; // Временная неуязвимость после урона
+        invulnerableTimer = 60; 
 
         if (lives <= 0) {
             gameOver('Корабль уничтожен!', reason);
@@ -448,10 +463,22 @@ function draw() {
         ctx.stroke(); ctx.setLineDash([]);
     }
     
-    const jGrad = ctx.createRadialGradient(jupiter.x - 30, jupiter.y - 30, 10, jupiter.x, jupiter.y, jupiter.r);
-    jGrad.addColorStop(0, '#ffcc99'); jGrad.addColorStop(1, '#8b4513');
-    ctx.fillStyle = jGrad; ctx.beginPath(); ctx.arc(jupiter.x, jupiter.y, jupiter.r, 0, Math.PI * 2); ctx.fill();
+    // --- ЦВЕТА ПЛАНЕТ ---
     
+    // Юпитер (полосатый, оранжево-коричневый)
+    const jGrad = ctx.createRadialGradient(jupiter.x - 30, jupiter.y - 30, 10, jupiter.x, jupiter.y, jupiter.r);
+    jGrad.addColorStop(0, '#e6c9a8'); 
+    jGrad.addColorStop(0.5, '#c99a6b'); 
+    jGrad.addColorStop(1, '#8b5a2b');
+    ctx.fillStyle = jGrad; 
+    ctx.beginPath(); ctx.arc(jupiter.x, jupiter.y, jupiter.r, 0, Math.PI * 2); ctx.fill();
+    // Полосы Юпитера
+    ctx.strokeStyle = 'rgba(139, 90, 43, 0.3)';
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(jupiter.x, jupiter.y, jupiter.r * 0.7, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(jupiter.x, jupiter.y, jupiter.r * 0.4, 0, Math.PI * 2); ctx.stroke();
+    
+    // Спутники (свои цвета)
     moons.forEach(m => {
         const mx = jupiter.x + Math.cos(m.angle) * m.dist;
         const my = jupiter.y + Math.sin(m.angle) * m.dist;
@@ -461,12 +488,17 @@ function draw() {
         ctx.fillStyle = mGrad; ctx.beginPath(); ctx.arc(mx, my, m.r, 0, Math.PI * 2); ctx.fill();
     });
     
+    // Земля (сине-зеленая)
     const eGrad = ctx.createRadialGradient(earth.x - 15, earth.y - 15, 5, earth.x, earth.y, earth.r);
-    eGrad.addColorStop(0, '#4a90e2'); eGrad.addColorStop(1, '#0a2a5e');
+    eGrad.addColorStop(0, '#4fc3f7'); // Светло-голубой
+    eGrad.addColorStop(0.6, '#2e7d32'); // Зеленый
+    eGrad.addColorStop(1, '#0a2a5e'); // Темно-синий
     ctx.fillStyle = eGrad; ctx.beginPath(); ctx.arc(earth.x, earth.y, earth.r, 0, Math.PI * 2); ctx.fill();
     
+    // Каллисто (ледяной серо-голубой)
     const cGrad = ctx.createRadialGradient(callisto.x - 10, callisto.y - 10, 2, callisto.x, callisto.y, callisto.r);
-    cGrad.addColorStop(0, '#d3d3d3'); cGrad.addColorStop(1, '#555');
+    cGrad.addColorStop(0, '#d4e6f1'); // Ледяной
+    cGrad.addColorStop(1, '#5d6d7e'); // Серо-синий
     ctx.fillStyle = cGrad; ctx.beginPath(); ctx.arc(callisto.x, callisto.y, callisto.r, 0, Math.PI * 2); ctx.fill();
     
     asteroids.forEach(a => { 
@@ -504,9 +536,8 @@ function draw() {
     }
 
     if (ship.active) {
-        // --- ВИЗУАЛЬНЫЙ ЭФФЕКТ НЕУЯЗВИМОСТИ (мигание) ---
         if (invulnerableTimer > 0 && Math.floor(invulnerableTimer / 5) % 2 === 0) {
-            // Пропускаем отрисовку (корабль мигает)
+            // Мигание
         } else {
             const speed = Math.sqrt(ship.vx**2 + ship.vy**2);
             let angle = Math.atan2(ship.vy, ship.vx); 
