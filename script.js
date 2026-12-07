@@ -42,7 +42,6 @@ let time = 0, totalDeltaV = 0, fuel = 100, score = 0, shield = 1, lives = 3;
 let shieldActive = true;
 let stars = [], projectiles = [], asteroids = [], crystals = [], enemies = [], enemyBullets = [], particles = [], boosts = [];
 let boss = null; 
-
 let invulnerableTimer = 0; 
 
 const TIME_SCALE = 0.003; 
@@ -64,7 +63,6 @@ const bounds = { xMin: -300, xMax: 2600, yMin: -300, yMax: 900 };
 
 let puzzleTarget = [];
 let puzzleProgress = [];
-
 let mathCorrectAnswer = 0;
 let isCorrecting = false;
 
@@ -140,7 +138,6 @@ mathSubmitBtn.addEventListener('click', () => {
         gameState = 'flying';
         isCorrecting = false;
         
-        // Возврат на траекторию (импульс к Каллисто)
         const dx = callisto.x - ship.x;
         const dy = callisto.y - ship.y;
         const dist = Math.sqrt(dx*dx + dy*dy);
@@ -153,12 +150,12 @@ mathSubmitBtn.addEventListener('click', () => {
         
         createExplosion(ship.x, ship.y, 15, '#ff9800');
         score += 50; scoreEl.textContent = score;
+
+        correctBtn.classList.add('hidden'); // Скрываем кнопку после использования
     } else {
         mathProblemEl.style.color = '#f44336';
         mathProblemEl.textContent += ' ❌ ОШИБКА!';
-        setTimeout(() => {
-            mathProblemEl.style.color = '#ffeb3b';
-        }, 1000);
+        setTimeout(() => { mathProblemEl.style.color = '#ffeb3b'; }, 1000);
     }
 });
 
@@ -232,7 +229,7 @@ function startGame() {
     launchBtn.disabled = true;
     fuelEl.textContent = '100'; scoreEl.textContent = '0';
     
-    if (correctBtn) correctBtn.classList.remove('hidden');
+    if (correctBtn) correctBtn.classList.add('hidden'); // Скрываем кнопку при старте
 
     for (let i = 0; i < 80; i++) {
         asteroids.push({ 
@@ -335,6 +332,20 @@ function update() {
 
             if (ship.x < bounds.xMin || ship.x > bounds.xMax || ship.y < bounds.yMin || ship.y > bounds.yMax) {
                 gameOver('Потерян в космосе!', 'Вы вышли за пределы сектора.');
+            }
+
+            // --- ПРОВЕРКА ОТКЛОНЕНИЯ ОТ ТРАЕКТОРИИ ---
+            const distToCallisto = distC;
+            const dxToC = callisto.x - ship.x; const dyToC = callisto.y - ship.y;
+            const dot = ship.vx * dxToC + ship.vy * dyToC; // Скалярное произведение
+
+            if (distToCallisto > 600 && dot < 0) {
+                // Корабль летит от Каллисто и далеко от неё — показываем кнопку
+                correctBtn.classList.remove('hidden');
+            }
+            if (distToCallisto < 400) {
+                // Близко к Каллисто — кнопка не нужна
+                correctBtn.classList.add('hidden');
             }
 
             crystals.forEach(c => {
@@ -627,7 +638,7 @@ restartBtn.addEventListener('click', () => {
     speedEl.textContent = '0'; deltaVEl.textContent = '0'; timeEl.textContent = '0'; fuelEl.textContent = '100'; scoreEl.textContent = '0';
     if (shieldEl) shieldEl.textContent = '1';
     if (livesEl) livesEl.textContent = '3';
-    if (correctBtn) correctBtn.classList.add('hidden');
+    if (correctBtn) correctBtn.classList.add('hidden'); // Скрываем кнопку при рестарте
     if (shieldToggleBtn) { shieldToggleBtn.textContent = 'Щит: ВКЛ'; shieldToggleBtn.style.background = '#00bcd4'; }
     cameraOffset.x = canvas.width / 2 - earth.x * CAMERA_ZOOM; cameraOffset.y = canvas.height / 2 - earth.y * CAMERA_ZOOM;
 });
