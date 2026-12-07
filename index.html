@@ -67,7 +67,8 @@
             </div>
 
             <button id="shieldToggleBtn" style="background: #00bcd4;">Щит: ВКЛ</button>
-            <button id="correctBtn" class="hidden" style="background: #ff9800;">🧭 Коррекция курса</button>
+            <!-- Кнопка коррекции курса (появляется поверх кнопки Запуск) -->
+            <button id="correctBtn" class="hidden" style="background: #ff9800; position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); z-index: 25; padding: 15px 30px; font-size: 18px; box-shadow: 0 0 20px #ff9800;">🧭 Коррекция курса</button>
             <button id="launchBtn">Запуск</button>
             <button id="shootBtn" class="shoot-btn">🔥 Огонь</button>
         </div>
