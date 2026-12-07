@@ -28,30 +28,34 @@ const puzzleTargetEl = document.getElementById('puzzle-target');
 const puzzleInputEl = document.getElementById('puzzle-input');
 const puzzleBtns = document.querySelectorAll('.puzzle-btn');
 
+// Коррекция курса (математика)
+const correctBtn = document.getElementById('correctBtn');
+const mathOverlay = document.getElementById('math-overlay');
+const mathProblemEl = document.getElementById('math-problem');
+const mathAnswerInput = document.getElementById('math-answer');
+const mathSubmitBtn = document.getElementById('mathSubmitBtn');
+const mathCancelBtn = document.getElementById('mathCancelBtn');
+
 // Состояние
-let gameState = 'setup';
+let gameState = 'setup'; // 'setup', 'flying', 'gameover', 'puzzle', 'math'
 let time = 0, totalDeltaV = 0, fuel = 100, score = 0, shield = 1, lives = 3;
 let shieldActive = true;
 let stars = [], projectiles = [], asteroids = [], crystals = [], enemies = [], enemyBullets = [], particles = [], boosts = [];
 let boss = null; 
 
-// Неуязвимость
 let invulnerableTimer = 0; 
 
 const TIME_SCALE = 0.003; 
-// --- УВЕЛИЧИВАЕМ ОБЗОР (было 1.5, стало 1.1) ---
 const CAMERA_ZOOM = 1.1;  
 
-// Карта
 const earth = { x: 100, y: 300, r: 40 };
 const jupiter = { x: 1200, y: 300, r: 100 };
 const callisto = { x: 2200, y: 300, r: 35 };
 
-// Цвета спутников (реалистичные)
 let moons = [
-    { name: 'Ио', dist: 160, angle: 0, speed: 0.002, r: 12, color: '#f4d03f' },    // Желто-оранжевый
-    { name: 'Европа', dist: 220, angle: Math.PI, speed: 0.0015, r: 15, color: '#d4e6f1' }, // Голубовато-белый
-    { name: 'Ганимед', dist: 280, angle: Math.PI / 2, speed: 0.001, r: 18, color: '#aab7b8' } // Серо-коричневый
+    { name: 'Ио', dist: 160, angle: 0, speed: 0.002, r: 12, color: '#f4d03f' },
+    { name: 'Европа', dist: 220, angle: Math.PI, speed: 0.0015, r: 15, color: '#d4e6f1' },
+    { name: 'Ганимед', dist: 280, angle: Math.PI / 2, speed: 0.001, r: 18, color: '#aab7b8' }
 ];
 
 let ship = { x: 0, y: 0, vx: 0, vy: 0, r: 6, active: false, boostTimer: 0 };
@@ -60,6 +64,9 @@ const bounds = { xMin: -300, xMax: 2600, yMin: -300, yMax: 900 };
 
 let puzzleTarget = [];
 let puzzleProgress = [];
+
+let mathCorrectAnswer = 0;
+let isCorrecting = false;
 
 function resizeCanvas() {
     canvas.width = canvas.parentElement.clientWidth;
@@ -79,7 +86,7 @@ angleSlider.addEventListener('input', () => angleVal.textContent = angleSlider.v
 
 window.addEventListener('keydown', (e) => {
     if (e.code === 'Space') { e.preventDefault(); shoot(); }
-    if (e.code === 'Enter' && gameState !== 'puzzle') { startGame(); }
+    if (e.code === 'Enter' && gameState !== 'puzzle' && gameState !== 'math') { startGame(); }
 });
 
 if (shieldToggleBtn) {
@@ -95,6 +102,71 @@ if (shieldToggleBtn) {
         }
     });
 }
+
+// --- ЛОГИКА КОРРЕКЦИИ КУРСА ---
+correctBtn.addEventListener('click', () => {
+    if (gameState !== 'flying' || !ship.active || isCorrecting) return;
+    openMathPuzzle();
+});
+
+function openMathPuzzle() {
+    isCorrecting = true;
+    gameState = 'math';
+    
+    const a = Math.floor(Math.random() * 10) + 5;
+    const b = Math.floor(Math.random() * 10) + 5;
+    const isPlus = Math.random() > 0.5;
+    
+    if (isPlus) {
+        mathCorrectAnswer = a + b;
+        mathProblemEl.textContent = `${a} + ${b} = ?`;
+    } else {
+        const max = Math.max(a, b);
+        const min = Math.min(a, b);
+        mathCorrectAnswer = max - min;
+        mathProblemEl.textContent = `${max} - ${min} = ?`;
+    }
+    
+    mathProblemEl.style.color = '#ffeb3b';
+    mathAnswerInput.value = '';
+    mathOverlay.classList.remove('hidden');
+    mathAnswerInput.focus();
+}
+
+mathSubmitBtn.addEventListener('click', () => {
+    const userAnswer = parseInt(mathAnswerInput.value);
+    if (userAnswer === mathCorrectAnswer) {
+        mathOverlay.classList.add('hidden');
+        gameState = 'flying';
+        isCorrecting = false;
+        
+        // Возврат на траекторию (импульс к Каллисто)
+        const dx = callisto.x - ship.x;
+        const dy = callisto.y - ship.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        
+        ship.vx += (dx / dist) * 15;
+        ship.vy += (dy / dist) * 15;
+        
+        fuel = Math.min(100, fuel + 10);
+        fuelEl.textContent = Math.round(fuel);
+        
+        createExplosion(ship.x, ship.y, 15, '#ff9800');
+        score += 50; scoreEl.textContent = score;
+    } else {
+        mathProblemEl.style.color = '#f44336';
+        mathProblemEl.textContent += ' ❌ ОШИБКА!';
+        setTimeout(() => {
+            mathProblemEl.style.color = '#ffeb3b';
+        }, 1000);
+    }
+});
+
+mathCancelBtn.addEventListener('click', () => {
+    mathOverlay.classList.add('hidden');
+    gameState = 'flying';
+    isCorrecting = false;
+});
 
 // --- ЛОГИКА ПАЗЛА ---
 puzzleBtns.forEach(btn => {
@@ -159,8 +231,9 @@ function startGame() {
     projectiles = []; asteroids = []; crystals = []; enemies = []; enemyBullets = []; particles = []; boosts = [];
     launchBtn.disabled = true;
     fuelEl.textContent = '100'; scoreEl.textContent = '0';
+    
+    if (correctBtn) correctBtn.classList.remove('hidden');
 
-    // Астероиды
     for (let i = 0; i < 80; i++) {
         asteroids.push({ 
             x: 200 + Math.random() * 2200, 
@@ -177,7 +250,6 @@ function startGame() {
     for (let i = 0; i < 8; i++) crystals.push({ x: 200 + Math.random() * 2200, y: 0 + Math.random() * 600, r: 6, active: true, phase: Math.random() * 6, type: 'shield' });
     for (let i = 0; i < 4; i++) boosts.push({ x: 600 + Math.random() * 1600, y: 50 + Math.random() * 500, r: 12, active: true, phase: Math.random() * 6 });
 
-    // Босс
     boss = { 
         x: callisto.x - 120, 
         y: callisto.y, 
@@ -234,7 +306,6 @@ function update() {
             fuel -= shieldActive ? 0.015 : 0.005;
             if (fuel <= 0) { fuel = 0; gameOver('Нет топлива!', 'Вы дрейфуете.'); }
 
-            // Гравитация
             const dxJ = jupiter.x - ship.x; const dyJ = jupiter.y - ship.y;
             const distSqJ = dxJ*dxJ + dyJ*dyJ; const distJ = Math.sqrt(distSqJ);
             if (distJ < 1000 && distJ > 0) {
@@ -266,7 +337,6 @@ function update() {
                 gameOver('Потерян в космосе!', 'Вы вышли за пределы сектора.');
             }
 
-            // Кристаллы
             crystals.forEach(c => {
                 if (c.active && distTo(ship, c) < c.r + ship.r + 15) {
                     c.active = false; 
@@ -280,7 +350,6 @@ function update() {
                 }
             });
 
-            // Бусты
             boosts.forEach(b => {
                 if (b.active && distTo(ship, b) < b.r + ship.r + 10) {
                     b.active = false;
@@ -292,14 +361,12 @@ function update() {
                 }
             });
 
-            // --- АСТЕРОИДЫ НАНОСЯТ УРОН ПРИ СТОЛКНОВЕНИИ ---
             asteroids.forEach(a => {
                 if (a.active && distTo(ship, a) < a.r + ship.r) {
-                    a.active = false; // Астероид разбивается
+                    a.active = false; 
                     createExplosion(a.x, a.y, a.r);
-                    takeDamage('Столкновение с астероидом!'); // Наносим урон
+                    takeDamage('Столкновение с астероидом!'); 
                     
-                    // Отбрасываем корабль
                     const dx = ship.x - a.x; const dy = ship.y - a.y; const dist = Math.sqrt(dx*dx+dy*dy);
                     if (dist > 0) {
                         ship.vx += (dx / dist) * 5;
@@ -308,7 +375,6 @@ function update() {
                 }
             });
 
-            // Смерти от планет
             if (distTo(ship, earth) < earth.r + ship.r) gameOver('Столкновение с Землей!', 'Вы разбились.');
             if (distTo(ship, jupiter) < jupiter.r + ship.r) gameOver('Столкновение с Юпитером!', 'Вас затянуло.');
             
@@ -322,7 +388,6 @@ function update() {
             }
         }
 
-        // Враги
         enemies.forEach(e => {
             if (!e.active) return;
             const dx = ship.x - e.x; const dy = ship.y - e.y; const dist = Math.sqrt(dx*dx+dy*dy);
@@ -333,7 +398,6 @@ function update() {
             if (distTo(ship, e) < e.r + ship.r) takeDamage('Столкновение с дроном!');
         });
 
-        // БОСС
         if (boss && boss.active) {
             if (boss.hitTimer > 0) boss.hitTimer--;
 
@@ -370,7 +434,6 @@ function update() {
             }
         }
 
-        // Пули
         projectiles.forEach(p => {
             p.x += p.vx; p.y += p.vy; p.life--;
             asteroids.forEach(a => { 
@@ -463,22 +526,17 @@ function draw() {
         ctx.stroke(); ctx.setLineDash([]);
     }
     
-    // --- ЦВЕТА ПЛАНЕТ ---
-    
-    // Юпитер (полосатый, оранжево-коричневый)
     const jGrad = ctx.createRadialGradient(jupiter.x - 30, jupiter.y - 30, 10, jupiter.x, jupiter.y, jupiter.r);
     jGrad.addColorStop(0, '#e6c9a8'); 
     jGrad.addColorStop(0.5, '#c99a6b'); 
     jGrad.addColorStop(1, '#8b5a2b');
     ctx.fillStyle = jGrad; 
     ctx.beginPath(); ctx.arc(jupiter.x, jupiter.y, jupiter.r, 0, Math.PI * 2); ctx.fill();
-    // Полосы Юпитера
     ctx.strokeStyle = 'rgba(139, 90, 43, 0.3)';
     ctx.lineWidth = 8;
     ctx.beginPath(); ctx.arc(jupiter.x, jupiter.y, jupiter.r * 0.7, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath(); ctx.arc(jupiter.x, jupiter.y, jupiter.r * 0.4, 0, Math.PI * 2); ctx.stroke();
     
-    // Спутники (свои цвета)
     moons.forEach(m => {
         const mx = jupiter.x + Math.cos(m.angle) * m.dist;
         const my = jupiter.y + Math.sin(m.angle) * m.dist;
@@ -488,17 +546,15 @@ function draw() {
         ctx.fillStyle = mGrad; ctx.beginPath(); ctx.arc(mx, my, m.r, 0, Math.PI * 2); ctx.fill();
     });
     
-    // Земля (сине-зеленая)
     const eGrad = ctx.createRadialGradient(earth.x - 15, earth.y - 15, 5, earth.x, earth.y, earth.r);
-    eGrad.addColorStop(0, '#4fc3f7'); // Светло-голубой
-    eGrad.addColorStop(0.6, '#2e7d32'); // Зеленый
-    eGrad.addColorStop(1, '#0a2a5e'); // Темно-синий
+    eGrad.addColorStop(0, '#4fc3f7');
+    eGrad.addColorStop(0.6, '#2e7d32');
+    eGrad.addColorStop(1, '#0a2a5e');
     ctx.fillStyle = eGrad; ctx.beginPath(); ctx.arc(earth.x, earth.y, earth.r, 0, Math.PI * 2); ctx.fill();
     
-    // Каллисто (ледяной серо-голубой)
     const cGrad = ctx.createRadialGradient(callisto.x - 10, callisto.y - 10, 2, callisto.x, callisto.y, callisto.r);
-    cGrad.addColorStop(0, '#d4e6f1'); // Ледяной
-    cGrad.addColorStop(1, '#5d6d7e'); // Серо-синий
+    cGrad.addColorStop(0, '#d4e6f1');
+    cGrad.addColorStop(1, '#5d6d7e');
     ctx.fillStyle = cGrad; ctx.beginPath(); ctx.arc(callisto.x, callisto.y, callisto.r, 0, Math.PI * 2); ctx.fill();
     
     asteroids.forEach(a => { 
@@ -571,6 +627,7 @@ restartBtn.addEventListener('click', () => {
     speedEl.textContent = '0'; deltaVEl.textContent = '0'; timeEl.textContent = '0'; fuelEl.textContent = '100'; scoreEl.textContent = '0';
     if (shieldEl) shieldEl.textContent = '1';
     if (livesEl) livesEl.textContent = '3';
+    if (correctBtn) correctBtn.classList.add('hidden');
     if (shieldToggleBtn) { shieldToggleBtn.textContent = 'Щит: ВКЛ'; shieldToggleBtn.style.background = '#00bcd4'; }
     cameraOffset.x = canvas.width / 2 - earth.x * CAMERA_ZOOM; cameraOffset.y = canvas.height / 2 - earth.y * CAMERA_ZOOM;
 });
